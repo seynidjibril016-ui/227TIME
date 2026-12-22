@@ -1,26 +1,31 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>227Time</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%2325308c'/%3E%3Ccircle cx='32' cy='32' r='18' fill='none' stroke='white' stroke-width='4'/%3E%3Cpath d='M32 21v11l9 6' fill='none' stroke='%23f28c28' stroke-width='5'/%3E%3C/svg%3E">
 <style>
 :root{color-scheme:light dark;--bg:#f3f5fb;--card:#fff;--ink:#17204a}
 @media(prefers-color-scheme:dark){:root{--bg:#0e1230;--card:#1a2048;--ink:#eef0ff}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,sans-serif}
-main{max-width:480px;margin:auto;padding:16px}h1{color:#f28c28;margin:0 0 12px}
-input,button{font:inherit;padding:12px;border-radius:12px;border:1px solid #7a83b0;background:var(--card);color:var(--ink)}
+main{max-width:480px;margin:auto;padding:12px;height:100dvh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:10px;margin-bottom:8px}h1{color:#f28c28;margin:0;flex:1;font-size:28px}
+input,button,.photo{font:inherit;padding:12px;border-radius:12px;border:1px solid #7a83b0;background:var(--card);color:var(--ink)}
 button{background:#25308c;color:#fff;border:0}
 #auth input,#auth button{display:block;width:100%;margin:8px 0}
-#log{height:65vh;overflow-y:auto}.msg{background:var(--card);padding:10px;border-radius:12px;margin:8px 0;overflow-wrap:anywhere}
+#chat{flex:1;min-height:0;display:flex;flex-direction:column}#log{flex:1;overflow-y:auto}
+.msg{background:var(--card);padding:8px 12px;border-radius:14px;margin:8px 0;width:fit-content;max-width:85%;overflow-wrap:anywhere}
+.me{margin-left:auto;background:#f28c28;color:#17204a}.msg img{display:block;max-width:100%;border-radius:8px}.msg small{display:block;text-align:right;opacity:.75}
 #send{display:flex;gap:8px}#text{flex:1;min-width:0}[hidden]{display:none!important}
 </style></head><body><main>
-<h1>🕒 227Time</h1>
+<header><svg width="48" height="48" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="18" fill="#25308c"/><circle cx="32" cy="32" r="18" fill="none" stroke="#fff" stroke-width="4"/><path d="M32 21v11l9 6" fill="none" stroke="#f28c28" stroke-width="5" stroke-linecap="round"/><path d="M9 22Q5 32 9 42M55 22q4 10 0 20" fill="none" stroke="#2fbf71" stroke-width="3" stroke-linecap="round"/></svg>
+<h1>227Time</h1><button id="out" hidden>Sortir</button></header>
 <form id="auth">
 <input id="name" placeholder="Ton nom (pour l’inscription)" maxlength="30">
 <input id="email" type="email" placeholder="E-mail" required>
-<input id="pass" type="password" placeholder="Mot de passe (6 caractères minimum)" required minlength="6">
+<input id="pass" type="password" placeholder="Mot de passe" required minlength="6">
 <button value="in">Se connecter</button><button value="up">Créer un compte</button>
 </form>
-<section id="chat" hidden><button id="out">Se déconnecter</button><div id="log"></div>
-<form id="send"><input id="text" placeholder="Message" maxlength="1000" autocomplete="off"><button>Envoyer</button></form></section>
+<section id="chat" hidden><div id="log"></div>
+<form id="send"><label class="photo" aria-label="Envoyer une photo">📷<input id="file" type="file" accept="image/*" hidden></label><input id="text" placeholder="Message" maxlength="1000" autocomplete="off"><button>Envoyer</button></form></section>
 <p id="info" role="status"></p>
 </main>
 <script type="module">
@@ -29,18 +34,24 @@ import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,update
 import {initializeFirestore,persistentLocalCache,collection,addDoc,query,orderBy,limitToLast,onSnapshot,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 const app=initializeApp({apiKey:"AIzaSyCyHmhcabSdEeuIma4Zhav6Rp5hGFpmBTg",authDomain:"time-6176c.firebaseapp.com",projectId:"time-6176c",storageBucket:"time-6176c.firebasestorage.app",messagingSenderId:"422269652519",appId:"1:422269652519:web:66a648e52f8f80f6aac802"});
 const auth=getAuth(app),db=initializeFirestore(app,{localCache:persistentLocalCache()});
-const $=id=>document.getElementById(id),say=e=>$("info").textContent=e?"Erreur : "+(e.code||e.message):"";
+const $=id=>document.getElementById(id),info=t=>$("info").textContent=t||"",say=e=>info("Erreur : "+(e.code||e.message));
 let stop;
-$("auth").onsubmit=async e=>{e.preventDefault();say();const up=e.submitter?.value==="up",n=$("name").value.trim();
- if(up&&!n){$("info").textContent="Écris ton nom.";return}
+$("auth").onsubmit=async e=>{e.preventDefault();info();const up=e.submitter?.value==="up",n=$("name").value.trim();
+ if(up&&!n)return info("Écris ton nom.");
  try{if(up){const c=await createUserWithEmailAndPassword(auth,$("email").value,$("pass").value);await updateProfile(c.user,{displayName:n})}
  else await signInWithEmailAndPassword(auth,$("email").value,$("pass").value)}catch(x){say(x)}};
 $("out").onclick=()=>signOut(auth);
-onAuthStateChanged(auth,u=>{$("auth").hidden=!!u;$("chat").hidden=!u;if(stop)stop();$("log").replaceChildren();say();
+function bubble(d,u){const m=d.data({serverTimestamps:"estimate"}),el=document.createElement("div");el.className="msg"+(m.uid===u.uid?" me":"");
+ const t=document.createElement("div");t.textContent=(m.uid===u.uid?"":m.name+" : ")+m.text;el.append(t);
+ if(m.image?.startsWith("data:image/jpeg;base64,")){const i=new Image();i.alt="Photo";i.onload=()=>$("log").scrollTop=$("log").scrollHeight;i.src=m.image;el.append(i)}
+ const h=document.createElement("small");h.textContent=m.date?.toDate().toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})||"";el.append(h);return el}
+onAuthStateChanged(auth,u=>{$("auth").hidden=!!u;$("chat").hidden=$("out").hidden=!u;if(stop)stop();$("log").replaceChildren();info();
  if(!u)return;
- stop=onSnapshot(query(collection(db,"messages"),orderBy("date"),limitToLast(100)),s=>{
-  $("log").replaceChildren(...s.docs.map(d=>{const m=d.data(),el=document.createElement("div");el.className="msg";el.textContent=m.name+" : "+m.text;return el}));
-  $("log").scrollTop=$("log").scrollHeight},say)});
-$("send").onsubmit=e=>{e.preventDefault();const text=$("text").value.trim(),u=auth.currentUser;if(!text||!u)return;$("text").value="";
- addDoc(collection(db,"messages"),{uid:u.uid,name:u.displayName||$("name").value.trim()||"Membre",text,date:serverTimestamp()}).catch(say)};
+ stop=onSnapshot(query(collection(db,"messages"),orderBy("date"),limitToLast(50)),s=>{$("log").replaceChildren(...s.docs.map(d=>bubble(d,u)));$("log").scrollTop=$("log").scrollHeight},say)});
+function post(data){const u=auth.currentUser;if(u)addDoc(collection(db,"messages"),{uid:u.uid,name:u.displayName||"Membre",date:serverTimestamp(),...data}).catch(say)}
+$("send").onsubmit=e=>{e.preventDefault();const text=$("text").value.trim();if(!text)return;$("text").value="";post({text})};
+$("file").onchange=async()=>{const f=$("file").files[0];$("file").value="";if(!f)return;info("Préparation de la photo…");
+ try{const b=await createImageBitmap(f),c=document.createElement("canvas");let size=900,url;
+  do{const r=Math.min(1,size/Math.max(b.width,b.height));c.width=b.width*r;c.height=b.height*r;c.getContext("2d").drawImage(b,0,0,c.width,c.height);url=c.toDataURL("image/jpeg",.7);size*=.8}while(url.length>200000);
+  post({text:"",image:url});info()}catch(x){info("Impossible de lire cette photo.")}};
 </script></body></html>
