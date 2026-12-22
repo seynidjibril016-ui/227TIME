@@ -1,0 +1,46 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>227Time</title>
+<style>
+:root{color-scheme:light dark;--bg:#f3f5fb;--card:#fff;--ink:#17204a}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1230;--card:#1a2048;--ink:#eef0ff}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,sans-serif}
+main{max-width:480px;margin:auto;padding:16px}h1{color:#f28c28;margin:0 0 12px}
+input,button{font:inherit;padding:12px;border-radius:12px;border:1px solid #7a83b0;background:var(--card);color:var(--ink)}
+button{background:#25308c;color:#fff;border:0}
+#auth input,#auth button{display:block;width:100%;margin:8px 0}
+#log{height:65vh;overflow-y:auto}.msg{background:var(--card);padding:10px;border-radius:12px;margin:8px 0;overflow-wrap:anywhere}
+#send{display:flex;gap:8px}#text{flex:1;min-width:0}[hidden]{display:none!important}
+</style></head><body><main>
+<h1>🕒 227Time</h1>
+<form id="auth">
+<input id="name" placeholder="Ton nom (pour l’inscription)" maxlength="30">
+<input id="email" type="email" placeholder="E-mail" required>
+<input id="pass" type="password" placeholder="Mot de passe (6 caractères minimum)" required minlength="6">
+<button value="in">Se connecter</button><button value="up">Créer un compte</button>
+</form>
+<section id="chat" hidden><button id="out">Se déconnecter</button><div id="log"></div>
+<form id="send"><input id="text" placeholder="Message" maxlength="1000" autocomplete="off"><button>Envoyer</button></form></section>
+<p id="info" role="status"></p>
+</main>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,updateProfile,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import {initializeFirestore,persistentLocalCache,collection,addDoc,query,orderBy,limitToLast,onSnapshot,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+const app=initializeApp({apiKey:"AIzaSyCyHmhcabSdEeuIma4Zhav6Rp5hGFpmBTg",authDomain:"time-6176c.firebaseapp.com",projectId:"time-6176c",storageBucket:"time-6176c.firebasestorage.app",messagingSenderId:"422269652519",appId:"1:422269652519:web:66a648e52f8f80f6aac802"});
+const auth=getAuth(app),db=initializeFirestore(app,{localCache:persistentLocalCache()});
+const $=id=>document.getElementById(id),say=e=>$("info").textContent=e?"Erreur : "+(e.code||e.message):"";
+let stop;
+$("auth").onsubmit=async e=>{e.preventDefault();say();const up=e.submitter?.value==="up",n=$("name").value.trim();
+ if(up&&!n){$("info").textContent="Écris ton nom.";return}
+ try{if(up){const c=await createUserWithEmailAndPassword(auth,$("email").value,$("pass").value);await updateProfile(c.user,{displayName:n})}
+ else await signInWithEmailAndPassword(auth,$("email").value,$("pass").value)}catch(x){say(x)}};
+$("out").onclick=()=>signOut(auth);
+onAuthStateChanged(auth,u=>{$("auth").hidden=!!u;$("chat").hidden=!u;if(stop)stop();$("log").replaceChildren();say();
+ if(!u)return;
+ stop=onSnapshot(query(collection(db,"messages"),orderBy("date"),limitToLast(100)),s=>{
+  $("log").replaceChildren(...s.docs.map(d=>{const m=d.data(),el=document.createElement("div");el.className="msg";el.textContent=m.name+" : "+m.text;return el}));
+  $("log").scrollTop=$("log").scrollHeight},say)});
+$("send").onsubmit=e=>{e.preventDefault();const text=$("text").value.trim(),u=auth.currentUser;if(!text||!u)return;$("text").value="";
+ addDoc(collection(db,"messages"),{uid:u.uid,name:u.displayName||$("name").value.trim()||"Membre",text,date:serverTimestamp()}).catch(say)};
+</script></body></html>
