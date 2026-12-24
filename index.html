@@ -11,12 +11,13 @@
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,sans-serif}
 main{max-width:480px;margin:auto;padding:12px;height:100dvh;display:flex;flex-direction:column}
 header{display:flex;align-items:center;gap:10px;margin-bottom:8px}h1{color:#f28c28;margin:0;flex:1;font-size:28px}
+select{font:inherit;padding:10px;border-radius:12px;background:var(--card);color:var(--ink)}
 input,button,.photo{font:inherit;padding:12px;border-radius:12px;border:1px solid #7a83b0;background:var(--card);color:var(--ink)}
 button{background:#25308c;color:#fff;border:0}
 #auth input,#auth button{display:block;width:100%;margin:8px 0}
 #chat{flex:1;min-height:0;display:flex;flex-direction:column}#log{flex:1;overflow-y:auto}
 .msg{background:var(--card);padding:8px 12px;border-radius:14px;margin:8px 0;width:fit-content;max-width:85%;overflow-wrap:anywhere}
-.me{margin-left:auto;background:#f28c28;color:#17204a}.msg img{display:block;max-width:100%;max-height:45vh;border-radius:8px}.msg audio{display:block;width:240px;max-width:100%}.msg small{display:block;text-align:right;opacity:.75}
+.me{margin-left:auto;background:#f28c28;color:#17204a}.msg img{display:block;max-width:100%;max-height:45vh;border-radius:8px}.msg audio{display:block;width:240px;max-width:100%}.msg .del{display:block;margin:4px 0 0 auto;padding:4px 8px;font-size:13px}.msg small{display:block;text-align:right;opacity:.75}
 #send{display:flex;gap:8px}#text{flex:1;min-width:0}[hidden]{display:none!important}
 </style></head><body><main>
 <header><svg width="48" height="48" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="18" fill="#25308c"/><circle cx="32" cy="32" r="18" fill="none" stroke="#fff" stroke-width="4"/><path d="M32 21v11l9 6" fill="none" stroke="#f28c28" stroke-width="5" stroke-linecap="round"/><path d="M9 22Q5 32 9 42M55 22q4 10 0 20" fill="none" stroke="#2fbf71" stroke-width="3" stroke-linecap="round"/></svg>
@@ -27,44 +28,54 @@ button{background:#25308c;color:#fff;border:0}
 <input id="pass" type="password" placeholder="Mot de passe" required minlength="6">
 <button value="in">Se connecter</button><button value="up">Créer un compte</button>
 </form>
-<section id="chat" hidden><div id="log"></div>
+<section id="chat" hidden><select id="to" aria-label="Choisir la conversation"></select><div id="log"></div>
 <form id="send"><label class="photo" aria-label="Envoyer une photo">📷<input id="file" type="file" accept="image/*" hidden></label><button type="button" id="mic" aria-label="Enregistrer un vocal">🎤</button><input id="text" placeholder="Message" maxlength="1000" autocomplete="off"><button>Envoyer</button></form></section>
 <p id="info" role="status"></p>
 </main>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,updateProfile,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import {initializeFirestore,persistentLocalCache,collection,addDoc,query,orderBy,limitToLast,onSnapshot,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import {initializeFirestore,persistentLocalCache,collection,addDoc,query,orderBy,limitToLast,onSnapshot,serverTimestamp,deleteDoc,doc,setDoc} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 const app=initializeApp({apiKey:"AIzaSyCyHmhcabSdEeuIma4Zhav6Rp5hGFpmBTg",authDomain:"time-6176c.firebaseapp.com",projectId:"time-6176c",storageBucket:"time-6176c.firebasestorage.app",messagingSenderId:"422269652519",appId:"1:422269652519:web:66a648e52f8f80f6aac802"});
 const auth=getAuth(app),db=initializeFirestore(app,{localCache:persistentLocalCache()});
 const $=id=>document.getElementById(id),info=t=>$("info").textContent=t||"",say=e=>info("Erreur : "+(e.code||e.message));
 let stop;
 $("auth").onsubmit=async e=>{e.preventDefault();info();const up=e.submitter?.value==="up",n=$("name").value.trim();
  if(up&&!n)return info("Écris ton nom.");
- try{if(up){const c=await createUserWithEmailAndPassword(auth,$("email").value,$("pass").value);await updateProfile(c.user,{displayName:n})}
+ try{if(up){const c=await createUserWithEmailAndPassword(auth,$("email").value,$("pass").value);await updateProfile(c.user,{displayName:n});await register(c.user)}
  else await signInWithEmailAndPassword(auth,$("email").value,$("pass").value)}catch(x){say(x)}};
 $("out").onclick=()=>signOut(auth);
 function bubble(d,u){const m=d.data({serverTimestamps:"estimate"}),el=document.createElement("div");el.className="msg"+(m.uid===u.uid?" me":"");
  const t=document.createElement("div");t.textContent=(m.uid===u.uid?"":m.name+" : ")+m.text;el.append(t);
  if(m.image?.startsWith("data:image/jpeg;base64,")){const i=new Image();i.alt="Photo";i.onload=()=>$("log").scrollTop=$("log").scrollHeight;i.src=m.image;el.append(i)}
  if(m.audio?.startsWith("data:audio/")){const a=document.createElement("audio");a.controls=true;a.src=m.audio;el.append(a)}
- const h=document.createElement("small");h.textContent=m.date?.toDate().toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})||"";el.append(h);return el}
-onAuthStateChanged(auth,u=>{$("auth").hidden=!!u;$("chat").hidden=$("out").hidden=!u;if(stop)stop();$("log").replaceChildren();info();
- if(!u)return;
- stop=onSnapshot(query(collection(db,"messages"),orderBy("date"),limitToLast(50)),s=>{$("log").replaceChildren(...s.docs.map(d=>bubble(d,u)));$("log").scrollTop=$("log").scrollHeight},say)});
-function post(data){const u=auth.currentUser;if(u)addDoc(collection(db,"messages"),{uid:u.uid,name:u.displayName||"Membre",date:serverTimestamp(),...data}).catch(say)}
+ const h=document.createElement("small");h.textContent=m.date?.toDate().toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})||"";el.append(h);
+ if(m.uid===u.uid){const x=document.createElement("button");x.type="button";x.className="del";x.textContent="Supprimer";
+  x.onclick=()=>{if(x.dataset.ok)return deleteDoc(d.ref).catch(say);x.dataset.ok=1;x.textContent="Toucher encore pour confirmer";setTimeout(()=>{delete x.dataset.ok;x.textContent="Supprimer"},4000)};el.append(x)}
+ return el}
+const register=u=>u.displayName?setDoc(doc(db,"users",u.uid),{name:u.displayName}).catch(say):null;
+const path=()=>{const o=$("to").value;return o?"chats/"+[auth.currentUser.uid,o].sort().join("_")+"/messages":"messages"};
+let stopUsers;
+function show(){if(stop)stop();$("log").replaceChildren();info();const u=auth.currentUser;if(!u)return;
+ stop=onSnapshot(query(collection(db,path()),orderBy("date"),limitToLast(50)),s=>{$("log").replaceChildren(...s.docs.map(d=>bubble(d,u)));$("log").scrollTop=$("log").scrollHeight},say)}
+$("to").onchange=show;
+onAuthStateChanged(auth,u=>{$("auth").hidden=!!u;$("chat").hidden=$("out").hidden=!u;if(stopUsers)stopUsers();$("to").replaceChildren(new Option("👥 Groupe (tout le monde)",""));show();
+ if(!u)return;register(u);
+ stopUsers=onSnapshot(collection(db,"users"),s=>{const v=$("to").value;
+  $("to").replaceChildren(new Option("👥 Groupe (tout le monde)",""),...s.docs.filter(d=>d.id!==u.uid).map(d=>new Option("🔒 "+d.data().name,d.id)));$("to").value=v},say)});
+function post(data,to=path()){const u=auth.currentUser;if(u)addDoc(collection(db,to),{uid:u.uid,name:u.displayName||"Membre",date:serverTimestamp(),...data}).catch(say)}
 $("send").onsubmit=e=>{e.preventDefault();const text=$("text").value.trim();if(!text)return;$("text").value="";post({text})};
-$("file").onchange=async()=>{const f=$("file").files[0];$("file").value="";if(!f)return;info("Préparation de la photo…");
+$("file").onchange=async()=>{const f=$("file").files[0];$("file").value="";if(!f)return;const to=path();info("Préparation de la photo…");
  try{const b=await createImageBitmap(f),c=document.createElement("canvas");let size=900,url;
   do{const r=Math.min(1,size/Math.max(b.width,b.height));c.width=b.width*r;c.height=b.height*r;c.getContext("2d").drawImage(b,0,0,c.width,c.height);url=c.toDataURL("image/jpeg",.7);size*=.8}while(url.length>200000);
-  post({text:"",image:url});info()}catch(x){info("Impossible de lire cette photo.")}};
+  post({text:"",image:url},to);info()}catch(x){info("Impossible de lire cette photo.")}};
 let rec,timer;
 $("mic").onclick=async()=>{if(rec?.state==="recording")return rec.stop();$("mic").disabled=true;
- try{const stream=await navigator.mediaDevices.getUserMedia({audio:true}),parts=[];
+ try{const to=path(),stream=await navigator.mediaDevices.getUserMedia({audio:true}),parts=[];
   rec=new MediaRecorder(stream,{audioBitsPerSecond:16000});rec.ondataavailable=e=>parts.push(e.data);
   rec.onstop=()=>{clearTimeout(timer);stream.getTracks().forEach(t=>t.stop());$("mic").textContent="🎤";info();
    if(!auth.currentUser)return;const r=new FileReader();
-   r.onload=()=>r.result.length>300000?info("Vocal trop long, essaie plus court."):post({text:"",audio:r.result});
+   r.onload=()=>r.result.length>300000?info("Vocal trop long, essaie plus court."):post({text:"",audio:r.result},to);
    r.readAsDataURL(new Blob(parts,{type:rec.mimeType.split(";")[0]}))};
   rec.start();$("mic").textContent="⏹️";info("Enregistrement… touche ⏹️ pour envoyer (60 secondes maximum).");timer=setTimeout(()=>rec.stop(),60000)}
  catch(x){info("Micro refusé ou indisponible.")}finally{$("mic").disabled=false}};
