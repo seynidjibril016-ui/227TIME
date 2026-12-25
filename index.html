@@ -17,11 +17,11 @@ button{background:#25308c;color:#fff;border:0}
 #auth input,#auth button{display:block;width:100%;margin:8px 0}
 #chat{flex:1;min-height:0;display:flex;flex-direction:column}#log{flex:1;overflow-y:auto}
 .msg{background:var(--card);padding:8px 12px;border-radius:14px;margin:8px 0;width:fit-content;max-width:85%;overflow-wrap:anywhere}
-.me{margin-left:auto;background:#f28c28;color:#17204a}.msg img{display:block;max-width:100%;max-height:45vh;border-radius:8px}.msg audio{display:block;width:240px;max-width:100%}.msg .del{display:block;margin:4px 0 0 auto;padding:4px 8px;font-size:13px}.msg small{display:block;text-align:right;opacity:.75}
+.me{margin-left:auto;background:#f28c28;color:#17204a}.msg img{display:block;max-width:100%;max-height:45vh;border-radius:8px}.msg audio{display:block;width:240px;max-width:100%}.msg .del{display:block;margin:4px 0 0 auto;padding:4px 8px;font-size:13px}.msg img.av{display:inline-block;width:28px;height:28px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:6px}.msg img.av:not([src]){display:none}.msg small{display:block;text-align:right;opacity:.75}
 #send{display:flex;gap:8px}#text{flex:1;min-width:0}[hidden]{display:none!important}
 </style></head><body><main>
 <header><svg width="48" height="48" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="18" fill="#25308c"/><circle cx="32" cy="32" r="18" fill="none" stroke="#fff" stroke-width="4"/><path d="M32 21v11l9 6" fill="none" stroke="#f28c28" stroke-width="5" stroke-linecap="round"/><path d="M9 22Q5 32 9 42M55 22q4 10 0 20" fill="none" stroke="#2fbf71" stroke-width="3" stroke-linecap="round"/></svg>
-<h1>227Time</h1><button id="out" hidden>Sortir</button></header>
+<h1>227Time</h1><label class="photo" id="me" aria-label="Ma photo de profil" hidden>👤<input id="avatar" type="file" accept="image/*" hidden></label><button id="out" hidden>Sortir</button></header>
 <form id="auth">
 <input id="name" placeholder="Ton nom (pour l’inscription)" maxlength="30">
 <input id="email" type="email" placeholder="E-mail" required>
@@ -39,7 +39,7 @@ import {initializeFirestore,persistentLocalCache,collection,addDoc,query,orderBy
 const app=initializeApp({apiKey:"AIzaSyCyHmhcabSdEeuIma4Zhav6Rp5hGFpmBTg",authDomain:"time-6176c.firebaseapp.com",projectId:"time-6176c",storageBucket:"time-6176c.firebasestorage.app",messagingSenderId:"422269652519",appId:"1:422269652519:web:66a648e52f8f80f6aac802"});
 const auth=getAuth(app),db=initializeFirestore(app,{localCache:persistentLocalCache()});
 const $=id=>document.getElementById(id),info=t=>$("info").textContent=t||"",say=e=>info("Erreur : "+(e.code||e.message));
-let stop;
+let stop,photos={};
 $("auth").onsubmit=async e=>{e.preventDefault();info();const up=e.submitter?.value==="up",n=$("name").value.trim();
  if(up&&!n)return info("Écris ton nom.");
  try{if(up){const c=await createUserWithEmailAndPassword(auth,$("email").value,$("pass").value);await updateProfile(c.user,{displayName:n});await register(c.user)}
@@ -48,14 +48,15 @@ $("forgot").onclick=async()=>{const m=$("email").value.trim();if(!m)return info(
  try{auth.languageCode="fr";await sendPasswordResetEmail(auth,m);info("Si un compte existe pour cet e-mail, un message vient d’être envoyé. Regarde aussi dans les spams.")}catch(x){say(x)}};
 $("out").onclick=()=>signOut(auth);
 function bubble(d,u){const m=d.data({serverTimestamps:"estimate"}),el=document.createElement("div");el.className="msg"+(m.uid===u.uid?" me":"");
- const t=document.createElement("div");t.textContent=(m.uid===u.uid?"":m.name+" : ")+m.text;el.append(t);
+ const t=document.createElement("div");t.textContent=(m.uid===u.uid?"":m.name+" : ")+m.text;
+ const av=document.createElement("img");av.className="av";av.alt="";av.dataset.uid=m.uid;if(photos[m.uid])av.src=photos[m.uid];t.prepend(av);el.append(t);
  if(m.image?.startsWith("data:image/jpeg;base64,")){const i=new Image();i.alt="Photo";i.onload=()=>$("log").scrollTop=$("log").scrollHeight;i.src=m.image;el.append(i)}
  if(m.audio?.startsWith("data:audio/")){const a=document.createElement("audio");a.controls=true;a.src=m.audio;el.append(a)}
  const h=document.createElement("small");h.textContent=m.date?.toDate().toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})||"";el.append(h);
  if(m.uid===u.uid){const x=document.createElement("button");x.type="button";x.className="del";x.textContent="Supprimer";
   x.onclick=()=>{if(x.dataset.ok)return deleteDoc(d.ref).catch(say);x.dataset.ok=1;x.textContent="Toucher encore pour confirmer";setTimeout(()=>{delete x.dataset.ok;x.textContent="Supprimer"},4000)};el.append(x)}
  return el}
-const register=u=>u.displayName?setDoc(doc(db,"users",u.uid),{name:u.displayName}).catch(say):null;
+const register=u=>u.displayName?setDoc(doc(db,"users",u.uid),{name:u.displayName},{merge:true}).catch(say):null;
 const path=()=>{const o=$("to").value;return o?"chats/"+[auth.currentUser.uid,o].sort().join("_")+"/messages":"messages"};
 let stopUsers;
 let ac;
@@ -64,9 +65,11 @@ function bip(){if(ac?.state!=="running")return;const o=ac.createOscillator(),g=a
 function show(){let first=true;if(stop)stop();$("log").replaceChildren();info();const u=auth.currentUser;if(!u)return;
  stop=onSnapshot(query(collection(db,path()),orderBy("date"),limitToLast(50)),s=>{if(!first&&s.docChanges().some(c=>c.type==="added"&&c.doc.data().uid!==u.uid))bip();first=false;$("log").replaceChildren(...s.docs.map(d=>bubble(d,u)));$("log").scrollTop=$("log").scrollHeight},say)}
 $("to").onchange=show;
-onAuthStateChanged(auth,u=>{$("auth").hidden=!!u;$("chat").hidden=$("out").hidden=!u;if(stopUsers)stopUsers();$("to").replaceChildren(new Option("👥 Groupe (tout le monde)",""));show();
+onAuthStateChanged(auth,u=>{$("auth").hidden=!!u;$("chat").hidden=$("out").hidden=$("me").hidden=!u;if(stopUsers)stopUsers();$("to").replaceChildren(new Option("👥 Groupe (tout le monde)",""));show();
  if(!u)return;register(u);
  stopUsers=onSnapshot(collection(db,"users"),s=>{const v=$("to").value;
+  photos={};s.docs.forEach(d=>{const p=d.data().photo;if(p?.startsWith("data:image/jpeg;base64,"))photos[d.id]=p});
+  document.querySelectorAll("img.av").forEach(i=>{if(photos[i.dataset.uid])i.src=photos[i.dataset.uid]});
   $("to").replaceChildren(new Option("👥 Groupe (tout le monde)",""),...s.docs.filter(d=>d.id!==u.uid).map(d=>new Option("🔒 "+d.data().name,d.id)));$("to").value=v},say)});
 function post(data,to=path()){const u=auth.currentUser;if(u)addDoc(collection(db,to),{uid:u.uid,name:u.displayName||"Membre",date:serverTimestamp(),...data}).catch(say)}
 $("send").onsubmit=e=>{e.preventDefault();const text=$("text").value.trim();if(!text)return;$("text").value="";post({text})};
@@ -84,4 +87,8 @@ $("mic").onclick=async()=>{if(rec?.state==="recording")return rec.stop();$("mic"
    r.readAsDataURL(new Blob(parts,{type:rec.mimeType.split(";")[0]}))};
   rec.start();$("mic").textContent="⏹️";info("Enregistrement… touche ⏹️ pour envoyer (60 secondes maximum).");timer=setTimeout(()=>rec.stop(),60000)}
  catch(x){info("Micro refusé ou indisponible.")}finally{$("mic").disabled=false}};
+$("avatar").onchange=async()=>{const f=$("avatar").files[0],u=auth.currentUser;$("avatar").value="";if(!f||!u)return;
+ try{const b=await createImageBitmap(f),c=document.createElement("canvas"),z=Math.min(b.width,b.height);c.width=c.height=128;
+  c.getContext("2d").drawImage(b,(b.width-z)/2,(b.height-z)/2,z,z,0,0,128,128);
+  await setDoc(doc(db,"users",u.uid),{name:u.displayName||"Membre",photo:c.toDataURL("image/jpeg",.7)},{merge:true});info("Photo de profil enregistrée.")}catch(x){say(x)}};
 </script></body></html>
