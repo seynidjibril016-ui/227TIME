@@ -2,23 +2,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>227RDV</title>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#25308c">
+<meta name="theme-color" content="#e05206">
 <link rel="apple-touch-icon" href="logo-192.png">
 <link rel="icon" href="logo-192.png">
 <style>
-:root{color-scheme:light dark;--bg:#f3f5fb;--card:#fff;--ink:#17204a}
-@media(prefers-color-scheme:dark){:root{--bg:#0e1230;--card:#1a2048;--ink:#eef0ff}}
+:root{color-scheme:light;--bg:#fff;--card:#fff;--ink:#14210f}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,sans-serif}
 main{max-width:480px;margin:auto;padding:12px;height:100dvh;display:flex;flex-direction:column}
-header{display:flex;align-items:center;gap:10px;margin-bottom:8px}h1{color:#f28c28;margin:0;flex:1;font-size:28px}
+header{display:flex;align-items:center;gap:10px;margin-bottom:8px}h1{color:#c94700;margin:0;flex:1;font-size:28px}
 select{font:inherit;padding:10px;border-radius:12px;background:var(--card);color:var(--ink)}
-input,button,.photo{font:inherit;padding:12px;border-radius:12px;border:1px solid #7a83b0;background:var(--card);color:var(--ink)}
-button{background:#25308c;color:#fff;border:0}
+input,button,.photo{font:inherit;padding:12px;border-radius:12px;border:1px solid #08701c;background:var(--card);color:var(--ink)}
+button{background:#08701c;color:#fff;border:0}
 #auth input,#auth button{display:block;width:100%;margin:8px 0}
 #chat{flex:1;min-height:0;display:flex;flex-direction:column}#log{flex:1;overflow-y:auto}
 .msg{background:var(--card);padding:8px 12px;border-radius:14px;margin:8px 0;width:fit-content;max-width:85%;overflow-wrap:anywhere}
-.me{margin-left:auto;background:#f28c28;color:#17204a}.msg img{display:block;max-width:100%;max-height:45vh;border-radius:8px}.msg audio{display:block;width:240px;max-width:100%}.msg .del{display:block;margin:4px 0 0 auto;padding:4px 8px;font-size:13px}.msg img.av{display:inline-block;width:28px;height:28px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:6px}.msg img.av:not([src]){display:none}.msg small{display:block;text-align:right;opacity:.75}
+.me{margin-left:auto;background:#f26b1d;color:#111}.msg img{display:block;max-width:100%;max-height:45vh;border-radius:8px}.msg audio{display:block;width:240px;max-width:100%}.msg .del{display:block;margin:4px 0 0 auto;padding:4px 8px;font-size:13px}.msg img.av{display:inline-block;width:28px;height:28px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:6px}.msg img.av:not([src]){display:none}.msg small{display:block;text-align:right;opacity:.75}
 #send{display:flex;gap:8px}#text{flex:1;min-width:0}[hidden]{display:none!important}
+header{border-bottom:5px solid #e05206;padding-bottom:8px}.msg{background:#e3f5e6;border:1px solid #0db02b}.msg.me{background:#f26b1d;border-color:#e05206}main{border-top:6px solid #e05206;border-bottom:6px solid #0db02b}select{border:2px solid #e05206}
 </style></head><body><main>
 <header><img src="logo-192.png" width="56" height="56" alt="Logo 227RDV">
 <h1>227RDV</h1><label class="photo" id="me" aria-label="Ma photo de profil" hidden>👤<input id="avatar" type="file" accept="image/*" hidden></label><button id="out" hidden>Sortir</button></header>
