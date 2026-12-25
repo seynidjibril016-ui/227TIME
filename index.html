@@ -26,7 +26,7 @@ button{background:#25308c;color:#fff;border:0}
 <input id="name" placeholder="Ton nom (pour l’inscription)" maxlength="30">
 <input id="email" type="email" placeholder="E-mail" required>
 <input id="pass" type="password" placeholder="Mot de passe" required minlength="6">
-<button value="in">Se connecter</button><button value="up">Créer un compte</button>
+<button value="in">Se connecter</button><button value="up">Créer un compte</button><button type="button" id="forgot">Mot de passe oublié ?</button>
 </form>
 <section id="chat" hidden><select id="to" aria-label="Choisir la conversation"></select><div id="log"></div>
 <form id="send"><label class="photo" aria-label="Envoyer une photo">📷<input id="file" type="file" accept="image/*" hidden></label><button type="button" id="mic" aria-label="Enregistrer un vocal">🎤</button><input id="text" placeholder="Message" maxlength="1000" autocomplete="off"><button>Envoyer</button></form></section>
@@ -34,7 +34,7 @@ button{background:#25308c;color:#fff;border:0}
 </main>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,updateProfile,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,updateProfile,onAuthStateChanged,signOut,sendPasswordResetEmail} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import {initializeFirestore,persistentLocalCache,collection,addDoc,query,orderBy,limitToLast,onSnapshot,serverTimestamp,deleteDoc,doc,setDoc} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 const app=initializeApp({apiKey:"AIzaSyCyHmhcabSdEeuIma4Zhav6Rp5hGFpmBTg",authDomain:"time-6176c.firebaseapp.com",projectId:"time-6176c",storageBucket:"time-6176c.firebasestorage.app",messagingSenderId:"422269652519",appId:"1:422269652519:web:66a648e52f8f80f6aac802"});
 const auth=getAuth(app),db=initializeFirestore(app,{localCache:persistentLocalCache()});
@@ -44,6 +44,8 @@ $("auth").onsubmit=async e=>{e.preventDefault();info();const up=e.submitter?.val
  if(up&&!n)return info("Écris ton nom.");
  try{if(up){const c=await createUserWithEmailAndPassword(auth,$("email").value,$("pass").value);await updateProfile(c.user,{displayName:n});await register(c.user)}
  else await signInWithEmailAndPassword(auth,$("email").value,$("pass").value)}catch(x){say(x)}};
+$("forgot").onclick=async()=>{const m=$("email").value.trim();if(!m)return info("Écris d’abord ton e-mail.");
+ try{auth.languageCode="fr";await sendPasswordResetEmail(auth,m);info("Si un compte existe pour cet e-mail, un message vient d’être envoyé. Regarde aussi dans les spams.")}catch(x){say(x)}};
 $("out").onclick=()=>signOut(auth);
 function bubble(d,u){const m=d.data({serverTimestamps:"estimate"}),el=document.createElement("div");el.className="msg"+(m.uid===u.uid?" me":"");
  const t=document.createElement("div");t.textContent=(m.uid===u.uid?"":m.name+" : ")+m.text;el.append(t);
