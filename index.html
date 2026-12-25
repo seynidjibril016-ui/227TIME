@@ -58,8 +58,11 @@ function bubble(d,u){const m=d.data({serverTimestamps:"estimate"}),el=document.c
 const register=u=>u.displayName?setDoc(doc(db,"users",u.uid),{name:u.displayName}).catch(say):null;
 const path=()=>{const o=$("to").value;return o?"chats/"+[auth.currentUser.uid,o].sort().join("_")+"/messages":"messages"};
 let stopUsers;
-function show(){if(stop)stop();$("log").replaceChildren();info();const u=auth.currentUser;if(!u)return;
- stop=onSnapshot(query(collection(db,path()),orderBy("date"),limitToLast(50)),s=>{$("log").replaceChildren(...s.docs.map(d=>bubble(d,u)));$("log").scrollTop=$("log").scrollHeight},say)}
+let ac;
+addEventListener("pointerdown",()=>{ac??=new AudioContext();ac.resume()});
+function bip(){if(ac?.state!=="running")return;const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.2)}
+function show(){let first=true;if(stop)stop();$("log").replaceChildren();info();const u=auth.currentUser;if(!u)return;
+ stop=onSnapshot(query(collection(db,path()),orderBy("date"),limitToLast(50)),s=>{if(!first&&s.docChanges().some(c=>c.type==="added"&&c.doc.data().uid!==u.uid))bip();first=false;$("log").replaceChildren(...s.docs.map(d=>bubble(d,u)));$("log").scrollTop=$("log").scrollHeight},say)}
 $("to").onchange=show;
 onAuthStateChanged(auth,u=>{$("auth").hidden=!!u;$("chat").hidden=$("out").hidden=!u;if(stopUsers)stopUsers();$("to").replaceChildren(new Option("👥 Groupe (tout le monde)",""));show();
  if(!u)return;register(u);
